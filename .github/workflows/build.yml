@@ -1,0 +1,16 @@
+name: Compilar Dreamcast
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar con KallistiOS
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src kazade/dreamcast-sdk bash -c '
+            E=$(find / -name environ.sh -path "*kos*" 2>/dev/null | head -1)
+            source "$E" && kos-cc -O2 -o Bloques_DC.elf main.c -lm'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bloques_DC
+          path: Bloques_DC.elf
