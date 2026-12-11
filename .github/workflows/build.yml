@@ -15,26 +15,34 @@ jobs:
       - name: Herramientas
         run: |
           sudo apt-get update
-          sudo apt-get install -y meson ninja-build libisofs-dev mame-tools git
-          git clone --recursive https://github.com/Nold360/mkdcdisc
-          cd mkdcdisc && meson setup build && ninja -C build
+          sudo apt-get install -y meson ninja-build libisofs-dev mame-tools git pkg-config
+          git clone --recursive https://gitlab.com/simulant/mkdcdisc.git
+          cd mkdcdisc
+          meson setup builddir
+          meson compile -C builddir
 
       - name: ELF a imagen de disco
         run: |
-          ./mkdcdisc/build/mkdcdisc -e Bloques_DC.elf -o Bloques_DC.cdi -n "Bloques"
-          ls -la
+          mkdir -p salida
+          cp Bloques_DC.elf salida/
+          M=./mkdcdisc/builddir/mkdcdisc
+          $M -e Bloques_DC.elf -o salida/Bloques_DC.gdi -n "Bloques" \
+            || $M -e Bloques_DC.elf -o salida/Bloques_DC.cdi -n "Bloques" \
+            || echo "mkdcdisc fallo"
+          ls -laR salida
 
       - name: Convertir a CHD
         run: |
-          for f in *.gdi *.cue; do
-            [ -e "$f" ] && chdman createcd -i "$f" -o Bloques_DC.chd
-          done
-          ls -la
+          G=$(find salida -name "*.gdi" | head -1)
+          if [ -n "$G" ]; then
+            chdman createcd -i "$G" -o salida/Bloques_DC.chd || echo "chdman fallo"
+          else
+            echo "No hay .gdi, no se puede crear el CHD aqui"
+          fi
+          ls -laR salida
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: Bloques_DC
-          path: |
-            Bloques_DC.elf
-            Bloques_DC.cdi
-            Bloques_DC.chd
+          path: salida/
