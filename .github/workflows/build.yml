@@ -5,12 +5,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Compilar con KallistiOS
         run: |
           docker run --rm -v "$PWD:/src" -w /src kazade/dreamcast-sdk bash -c '
             E=$(find / -name environ.sh -path "*kos*" 2>/dev/null | head -1)
-            source "$E" && kos-cc -O2 -o Bloques_DC.elf main.c -lm'
+            source "$E" && kos-cc -std=gnu99 -O3 -ffast-math -fomit-frame-pointer -o Bloques_DC.elf main.c -lm'
+
+      - name: Herramientas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build libisofs-dev mame-tools git
+          git clone --recursive https://github.com/Nold360/mkdcdisc
+          cd mkdcdisc && meson setup build && ninja -C build
+
+      - name: ELF a imagen de disco
+        run: |
+          ./mkdcdisc/build/mkdcdisc -e Bloques_DC.elf -o Bloques_DC.cdi -n "Bloques"
+          ls -la
+
+      - name: Convertir a CHD
+        run: |
+          for f in *.gdi *.cue; do
+            [ -e "$f" ] && chdman createcd -i "$f" -o Bloques_DC.chd
+          done
+          ls -la
+
       - uses: actions/upload-artifact@v4
         with:
           name: Bloques_DC
-          path: Bloques_DC.elf
+          path: |
+            Bloques_DC.elf
+            Bloques_DC.cdi
+            Bloques_DC.chd
